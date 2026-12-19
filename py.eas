@@ -2,7 +2,7 @@ import ctypes
 import math
 import random
 import tkinter as tk
-
+#heloy
 
 def set_dark_title_bar(win):
     """Робить верхню рамку (титул) вікна темною/чорною у Windows 10/11"""
