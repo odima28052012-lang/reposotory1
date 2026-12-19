@@ -1,0 +1,487 @@
+import ctypes
+import math
+import random
+import tkinter as tk
+
+
+def set_dark_title_bar(win):
+    """Робить верхню рамку (титул) вікна темною/чорною у Windows 10/11"""
+    win.update()
+    try:
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            hwnd, 20, ctypes.byref(ctypes.c_int(1)), 4
+        )
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            hwnd, 35, ctypes.byref(ctypes.c_int(0x00000000)), 4
+        )
+    except Exception:
+        pass
+
+
+def draw_eye(dx, dy, rows=11, cols=29):
+    """Малює темно-зелене око з чорним центром зіниці та зміщенням у бік курсора"""
+    cy, cx = rows // 2, cols // 2
+    py, px = cy + dy, cx + dx
+    rx = (cols - 1) / 2.0
+    ry = (rows - 1) / 2.0
+    lines = []
+
+    for r in range(rows):
+        row_chars = []
+        for c in range(cols):
+            norm_x = (c - cx) / rx
+            norm_y = (r - cy) / ry
+            eye_val = (norm_x**2) * 0.85 + (norm_y**2)
+
+            dist_pupil = math.sqrt(((c - px) / 1.8) ** 2 + (r - py) ** 2)
+
+            if 0.72 <= eye_val <= 1.05:
+                row_chars.append(random.choice("10@#"))
+            elif eye_val < 0.72:
+                if dist_pupil <= 1.1:
+                    row_chars.append(" ")
+                elif dist_pupil <= 2.3:
+                    row_chars.append(random.choice("@#"))
+                else:
+                    row_chars.append(" ")
+            else:
+                row_chars.append(" ")
+        lines.append("".join(row_chars))
+    return "\n".join(lines)
+
+
+def draw_vertical_eye(dx, dy, rows=24, cols=19):
+    """Малює перевернуте на 90 градусів вертикальне око (ніби туловище)"""
+    cy, cx = rows // 2, cols // 2
+    py, px = cy + dy, cx + dx
+    rx = (cols - 1) / 2.0
+    ry = (rows - 1) / 2.0
+    lines = []
+
+    for r in range(rows):
+        row_chars = []
+        for c in range(cols):
+            norm_x = (c - cx) / rx
+            norm_y = (r - cy) / ry
+            eye_val = (norm_x**2) + (norm_y**2) * 0.85
+
+            dist_pupil = math.sqrt((c - px) ** 2 + ((r - py) / 1.8) ** 2)
+
+            if 0.72 <= eye_val <= 1.05:
+                row_chars.append(random.choice("10@#"))
+            elif eye_val < 0.72:
+                if dist_pupil <= 1.1:
+                    row_chars.append(" ")
+                elif dist_pupil <= 2.3:
+                    row_chars.append(random.choice("@#"))
+                else:
+                    row_chars.append(" ")
+            else:
+                row_chars.append(" ")
+        lines.append("".join(row_chars))
+    return "\n".join(lines)
+
+
+window = tk.Tk()
+window.title("")
+window.attributes("-fullscreen", True)
+window.configure(bg="black")
+
+window.bind("<Escape>", lambda e: window.destroy())
+
+screen_w = window.winfo_screenwidth()
+screen_h = window.winfo_screenheight()
+
+art_ty = """
+1@#01#@101@#01#@10     1@10#1     0#1@01
+0#101@0#01@#01@0#0     0#01@0     1@0#10
+10#@101@#01#@10#@1     101@#0     01#@01
+01@0#101@0#101@0#1     0@01#0     10@0#1
+       1@0#1           1#10@1    10#01@0
+       0#1@0           01#01@   0@10#101
+       101@#           1@01#0  1#01 01#0
+       0@01#           0#10@1 01@0  1@01
+       1#10@           10#10@1#01   0#10
+       01@1#           0@10#10@0    10#@
+       1@0#0           1#01@0#1     01@0
+       0#1@1           01@0#10      1#01
+       10#@0           1@10#1       0@10
+       01@01           0#01@0       10#1
+"""
+
+label = tk.Label(
+    window,
+    text=art_ty,
+    font=("Courier", 14, "bold"),
+    fg="#00FF00",
+    bg="black",
+    justify="left",
+)
+label.pack(expand=True)
+
+ty_chars = list(art_ty)
+visible_indices = [i for i, ch in enumerate(ty_chars) if ch not in (" ", "\n")]
+random.shuffle(visible_indices)
+
+
+def open_torso_eye(head_x, head_y, head_w, head_h):
+    """Відкриває нове вікно справа з вертикальним оком, яке виглядає як туловище"""
+    torso_w, torso_h = 250, 440
+    torso_x = min(screen_w - torso_w - 20, head_x + head_w + 25)
+    torso_y = min(screen_h - torso_h - 20, head_y + head_h // 2)
+
+    torso_win = tk.Toplevel(window)
+    torso_win.title("")
+    torso_win.geometry(f"{torso_w}x{torso_h}+{torso_x}+{torso_y}")
+    torso_win.configure(bg="black")
+    torso_win.attributes("-topmost", True)
+    torso_win.bind("<Escape>", lambda e: window.destroy())
+    torso_win.protocol("WM_DELETE_WINDOW", window.destroy)
+
+    set_dark_title_bar(torso_win)
+
+    torso_label = tk.Label(
+        torso_win,
+        text=draw_vertical_eye(0, 0),
+        font=("Courier", 10, "bold"),
+        fg="#007700",
+        bg="black",
+        justify="left",
+    )
+    torso_label.pack(expand=True)
+
+    last_torso_dir = [None]
+
+    def update_torso_eye():
+        try:
+            if not torso_win.winfo_exists():
+                return
+
+            mx = window.winfo_pointerx()
+            my = window.winfo_pointery()
+
+            ex = torso_win.winfo_rootx() + torso_w / 2
+            ey = torso_win.winfo_rooty() + torso_h / 2
+
+            angle = math.atan2(my - ey, mx - ex)
+
+            dx = round(math.cos(angle) * 2)
+            dy = round(math.sin(angle) * 5)
+
+            if (dx, dy) != last_torso_dir[0]:
+                torso_label.config(text=draw_vertical_eye(dx, dy))
+                last_torso_dir[0] = (dx, dy)
+
+            window.after(50, update_torso_eye)
+        except Exception:
+            pass
+
+    update_torso_eye()
+
+
+def open_giant_eye(err_win):
+    """Закриває вікно помилки, відкриває око, рухає його вліво і вгору, а потім відкриває туловище справа"""
+    try:
+        if err_win.winfo_exists():
+            err_win.destroy()
+    except Exception:
+        pass
+
+    big_w, big_h = 360, 200
+    start_x = (screen_w - big_w) // 2
+    start_y = (screen_h - big_h) // 2
+
+    target_x = max(80, int(screen_w * 0.22))
+    target_y = max(60, int(screen_h * 0.16))
+
+    big_win = tk.Toplevel(window)
+    big_win.title("")
+    big_win.geometry(f"{big_w}x{big_h}+{start_x}+{start_y}")
+    big_win.configure(bg="black")
+    big_win.attributes("-topmost", True)
+    big_win.bind("<Escape>", lambda e: window.destroy())
+    big_win.protocol("WM_DELETE_WINDOW", window.destroy)
+
+    set_dark_title_bar(big_win)
+
+    big_label = tk.Label(
+        big_win,
+        text=draw_eye(0, 0),
+        font=("Courier", 10, "bold"),
+        fg="#007700",
+        bg="black",
+        justify="left",
+    )
+    big_label.pack(expand=True)
+
+    last_big_dir = [None]
+
+    def move_eye_up(step=0, total_steps=40):
+        try:
+            if not big_win.winfo_exists():
+                return
+
+            progress = step / total_steps
+            ease = progress * progress * (3 - 2 * progress)
+            curr_y = int(start_y + (target_y - start_y) * ease)
+
+            big_win.geometry(f"+{target_x}+{curr_y}")
+
+            if step < total_steps:
+                window.after(20, move_eye_up, step + 1, total_steps)
+            else:
+                window.after(300, open_torso_eye, target_x, target_y, big_w, big_h)
+        except Exception:
+            pass
+
+    def move_eye_side(step=0, total_steps=45):
+        try:
+            if not big_win.winfo_exists():
+                return
+
+            progress = step / total_steps
+            ease = progress * progress * (3 - 2 * progress)
+            curr_x = int(start_x + (target_x - start_x) * ease)
+
+            big_win.geometry(f"+{curr_x}+{start_y}")
+
+            if step < total_steps:
+                window.after(20, move_eye_side, step + 1, total_steps)
+            else:
+                window.after(150, move_eye_up, 0, 40)
+        except Exception:
+            pass
+
+    def update_giant_eye():
+        try:
+            if not big_win.winfo_exists():
+                return
+
+            mx = window.winfo_pointerx()
+            my = window.winfo_pointery()
+
+            ex = big_win.winfo_rootx() + big_w / 2
+            ey = big_win.winfo_rooty() + big_h / 2
+
+            angle = math.atan2(my - ey, mx - ex)
+
+            dx = round(math.cos(angle) * 5)
+            dy = round(math.sin(angle) * 2)
+
+            if (dx, dy) != last_big_dir[0]:
+                big_label.config(text=draw_eye(dx, dy))
+                last_big_dir[0] = (dx, dy)
+
+            window.after(50, update_giant_eye)
+        except Exception:
+            pass
+
+    update_giant_eye()
+    window.after(500, move_eye_side, 0, 45)
+
+
+def show_error_window():
+    """Закриває всі 32 вікна з очима, вимикає чорний задній фон і показує біле вікно 'ПОМИЛКА!'"""
+    for eye in eyes:
+        try:
+            if eye["win"].winfo_exists():
+                eye["win"].destroy()
+        except Exception:
+            pass
+    eyes.clear()
+
+    window.withdraw()
+
+    err_w, err_h = 420, 200
+    err_x = (screen_w - err_w) // 2
+    err_y = (screen_h - err_h) // 2
+
+    err_win = tk.Toplevel(window)
+    err_win.title("Помилка")
+    err_win.geometry(f"{err_w}x{err_h}+{err_x}+{err_y}")
+    err_win.configure(bg="white", highlightbackground="black", highlightthickness=1)
+    err_win.attributes("-topmost", True)
+    err_win.bind("<Escape>", lambda e: window.destroy())
+    err_win.protocol("WM_DELETE_WINDOW", lambda: open_giant_eye(err_win))
+
+    err_label = tk.Label(
+        err_win,
+        text="ПОМИЛКА!",
+        font=("Courier", 28, "bold"),
+        fg="black",
+        bg="white",
+    )
+    err_label.pack(expand=True, pady=(20, 10))
+
+    ok_btn = tk.Button(
+        err_win,
+        text="ОК",
+        font=("Courier", 12, "bold"),
+        fg="black",
+        bg="white",
+        activebackground="#E5E5E5",
+        activeforeground="black",
+        relief="solid",
+        bd=1,
+        width=10,
+        command=lambda: open_giant_eye(err_win),
+    )
+    ok_btn.pack(pady=(0, 20))
+def fade_out_ty():
+    """Поступово стирає випадкові символи з напису 'ТИ', а потім вимикає фон і показує помилку"""
+    if not visible_indices:
+        show_error_window()
+        return
+
+    for _ in range(4):
+        if visible_indices:
+            idx = visible_indices.pop()
+            ty_chars[idx] = " "
+
+    label.config(text="".join(ty_chars))
+
+    if visible_indices:
+        window.after(100, fade_out_ty)
+    else:
+        window.after(200, show_error_window)
+
+
+w, h = 400, 220
+
+slots = [
+    # Зовнішнє кільце (16 вікон)
+    (10, 10),
+    (int(screen_w * 0.25 - w / 2), 10),
+    (int(screen_w * 0.50 - w / 2), 10),
+    (int(screen_w * 0.75 - w / 2), 10),
+    (screen_w - w - 10, 10),
+    (10, screen_h - h - 10),
+    (int(screen_w * 0.25 - w / 2), screen_h - h - 10),
+    (int(screen_w * 0.50 - w / 2), screen_h - h - 10),
+    (int(screen_w * 0.75 - w / 2), screen_h - h - 10),
+    (screen_w - w - 10, screen_h - h - 10),
+    (10, int(screen_h * 0.30 - h / 2)),
+    (10, int(screen_h * 0.50 - h / 2)),
+    (10, int(screen_h * 0.70 - h / 2)),
+    (screen_w - w - 10, int(screen_h * 0.30 - h / 2)),
+    (screen_w - w - 10, int(screen_h * 0.50 - h / 2)),
+    (screen_w - w - 10, int(screen_h * 0.70 - h / 2)),
+    # Внутрішнє кільце (16 вікон)
+    (60, int(screen_h * 0.16)),
+    (int(screen_w * 0.28 - w / 2), int(screen_h * 0.16)),
+    (int(screen_w * 0.50 - w / 2), int(screen_h * 0.16)),
+    (int(screen_w * 0.72 - w / 2), int(screen_h * 0.16)),
+    (screen_w - w - 60, int(screen_h * 0.16)),
+    (60, int(screen_h * 0.84 - h)),
+    (int(screen_w * 0.28 - w / 2), int(screen_h * 0.84 - h)),
+    (int(screen_w * 0.50 - w / 2), int(screen_h * 0.84 - h)),
+    (int(screen_w * 0.72 - w / 2), int(screen_h * 0.84 - h)),
+    (screen_w - w - 60, int(screen_h * 0.84 - h)),
+    (int(screen_w * 0.14), int(screen_h * 0.32 - h / 2)),
+    (int(screen_w * 0.14), int(screen_h * 0.50 - h / 2)),
+    (int(screen_w * 0.14), int(screen_h * 0.68 - h / 2)),
+    (int(screen_w * 0.86 - w), int(screen_h * 0.32 - h / 2)),
+    (int(screen_w * 0.86 - w), int(screen_h * 0.50 - h / 2)),
+    (int(screen_w * 0.86 - w), int(screen_h * 0.68 - h / 2)),
+]
+
+random.shuffle(slots)
+
+eyes = []
+shake_intensity = 6
+
+
+def spawn_next_window(index=0):
+    if index >= len(slots):
+        return
+
+    base_x, base_y = slots[index]
+    x = max(5, min(screen_w - w - 5, base_x + random.randint(-15, 15)))
+    y = max(5, min(screen_h - h - 5, base_y + random.randint(-15, 15)))
+
+    small_win = tk.Toplevel(window)
+    small_win.title("")
+    small_win.geometry(f"{w}x{h}+{x}+{y}")
+    small_win.configure(bg="black")
+    small_win.attributes("-topmost", True)
+    small_win.bind("<Escape>", lambda e: window.destroy())
+
+    set_dark_title_bar(small_win)
+
+    small_label = tk.Label(
+        small_win,
+        text=draw_eye(0, 0),
+        font=("Courier", 11, "bold"),
+        fg="#007700",
+        bg="black",
+        justify="left",
+    )
+    small_label.pack(expand=True)
+
+    eyes.append({
+        "win": small_win,
+        "label": small_label,
+        "last_dir": None,
+        "base_x": x,
+        "base_y": y,
+    })
+
+    window.after(210, spawn_next_window, index + 1)
+
+
+def update_eyes():
+    mx = window.winfo_pointerx()
+    my = window.winfo_pointery()
+
+    for eye in eyes:
+        try:
+            win = eye["win"]
+            if not win.winfo_exists():
+                continue
+
+            ex = eye["base_x"] + w / 2
+            ey = eye["base_y"] + h / 2
+
+            angle = math.atan2(my - ey, mx - ex)
+
+            dx = round(math.cos(angle) * 5)
+            dy = round(math.sin(angle) * 2)
+
+            if (dx, dy) != eye["last_dir"]:
+                eye["label"].config(text=draw_eye(dx, dy))
+                eye["last_dir"] = (dx, dy)
+        except Exception:
+            pass
+
+    window.after(50, update_eyes)
+
+
+def increase_shake():
+    global shake_intensity
+    shake_intensity = 22
+
+
+def shake_windows():
+    for eye in eyes:
+        try:
+            win = eye["win"]
+            if not win.winfo_exists():
+                continue
+
+            sx = eye["base_x"] + random.randint(-shake_intensity, shake_intensity)
+            sy = eye["base_y"] + random.randint(-shake_intensity, shake_intensity)
+            win.geometry(f"+{sx}+{sy}")
+        except Exception:
+            pass
+
+    window.after(30, shake_windows)
+
+
+window.after(9000, fade_out_ty)
+window.after(10000, shake_windows)
+window.after(11000, increase_shake)
+
+window.after(200, spawn_next_window, 0)
+update_eyes()
+window.mainloop()
